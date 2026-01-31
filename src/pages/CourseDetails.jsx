@@ -1,14 +1,15 @@
-import { useParams, Link } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import { useState, useEffect } from "react";
 import { courses as defaultCourses } from "../data/courses";
 
 export default function CourseDetails() {
   const { id } = useParams();
+  const navigate = useNavigate();
 
   const storedCourses =
     JSON.parse(localStorage.getItem("courses")) || defaultCourses;
 
-  const baseCourse = storedCourses.find((c) => c.id === id);
+  const baseCourse = storedCourses.find((c) => String(c.id) === String(id));
 
   const [lessons, setLessons] = useState([]);
   const [completed, setCompleted] = useState([]);
@@ -37,19 +38,20 @@ export default function CourseDetails() {
   const addOrEditLesson = () => {
     if (!newLesson.trim()) return;
 
-    if (editingLessonId) {
+    // EDIT
+    if (editingLessonId !== null) {
       const updated = lessons.map((l) =>
         l.id === editingLessonId ? { ...l, title: newLesson } : l
       );
       saveLessons(updated);
       setEditingLessonId(null);
-    } else {
-      saveLessons([
-        ...lessons,
-        { id: Date.now(), title: newLesson },
-      ]);
+      setNewLesson("");
+      return;
     }
 
+    // ADD
+    const newItem = { id: Date.now(), title: newLesson.trim() };
+    saveLessons([...lessons, newItem]);
     setNewLesson("");
   };
 
@@ -58,9 +60,7 @@ export default function CourseDetails() {
     saveLessons(updated);
 
     const progress = JSON.parse(localStorage.getItem("progress")) || {};
-    progress[id] = (progress[id] || []).filter(
-      (l) => l !== lessonId
-    );
+    progress[id] = (progress[id] || []).filter((l) => l !== lessonId);
     localStorage.setItem("progress", JSON.stringify(progress));
     setCompleted(progress[id]);
   };
@@ -82,21 +82,26 @@ export default function CourseDetails() {
     setNewLesson(lesson.title);
   };
 
+  const cancelEdit = () => {
+    setEditingLessonId(null);
+    setNewLesson("");
+  };
+
   if (!baseCourse) return <p className="p-6">Course not found</p>;
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
-      <Link to="/" className="text-blue-600">
+      {/* ✅ WORKING BACK BUTTON */}
+      <button
+        onClick={() => navigate(-1)}
+        className="text-blue-600 hover:underline"
+      >
         ← Back
-      </Link>
+      </button>
 
-      <h1 className="text-3xl font-bold mt-4">
-        {baseCourse.title}
-      </h1>
+      <h1 className="text-3xl font-bold mt-4">{baseCourse.title}</h1>
 
-      <p className="text-gray-600 mt-2">
-        {baseCourse.description}
-      </p>
+      <p className="text-gray-600 mt-2">{baseCourse.description}</p>
 
       {/* ADD / EDIT LESSON */}
       <div className="mt-6 mb-6 flex gap-3">
@@ -106,17 +111,26 @@ export default function CourseDetails() {
           placeholder="Lesson title"
           className="flex-1 border p-3 rounded-lg"
         />
+
         <button
           onClick={addOrEditLesson}
           className="bg-blue-600 text-white px-4 rounded-lg"
         >
-          {editingLessonId ? "Update" : "Add"}
+          {editingLessonId !== null ? "Update" : "Add"}
         </button>
+
+        {/* ✅ optional cancel button while editing */}
+        {editingLessonId !== null && (
+          <button
+            onClick={cancelEdit}
+            className="bg-gray-200 px-4 rounded-lg"
+          >
+            Cancel
+          </button>
+        )}
       </div>
 
-      <h2 className="text-xl font-semibold mb-4">
-        Lessons
-      </h2>
+      <h2 className="text-xl font-semibold mb-4">Lessons</h2>
 
       <ul className="space-y-3">
         {lessons.map((lesson) => {
@@ -126,11 +140,7 @@ export default function CourseDetails() {
             <li
               key={lesson.id}
               className={`p-4 border rounded-lg flex justify-between items-center
-                ${
-                  isDone
-                    ? "bg-green-100 border-green-400"
-                    : "bg-white"
-                }`}
+                ${isDone ? "bg-green-100 border-green-400" : "bg-white"}`}
             >
               <span
                 onClick={() => toggleLesson(lesson.id)}
